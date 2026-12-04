@@ -1,8 +1,5 @@
 const SUPABASE_URL = "https://rbsxnxmmondbvdcjwixd.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cqYc9Qoy0VPw6H-4jeXbCQ_w4J5qiUX";
-
-// Adjust this threshold (in cm) to match your door frame vs. open door distance
-const DOOR_OPEN_THRESHOLD_CM = 15;
 const POLL_INTERVAL_MS = 2500;
 
 const headers = {
@@ -14,8 +11,6 @@ const headers = {
 
 const tempEl = document.getElementById("temp-value");
 const humidityEl = document.getElementById("humidity-value");
-const doorEl = document.getElementById("door-value");
-const distanceEl = document.getElementById("distance-value");
 const tempTimeEl = document.getElementById("temp-time");
 const statusTextEl = document.getElementById("status-text");
 const lightStateTextEl = document.getElementById("light-state-text");
@@ -31,15 +26,6 @@ let controlState = {
   light_on: false,
   arm_on_door_open: false
 };
-
-let lastDoorWasOpen = false;
-
-function isDoorOpen(distanceCm) {
-  if (typeof distanceCm !== "number" || Number.isNaN(distanceCm)) {
-    return false;
-  }
-  return distanceCm > DOOR_OPEN_THRESHOLD_CM;
-}
 
 function renderControlUI() {
   lightStateTextEl.textContent = `Current state: ${controlState.light_on ? "ON" : "OFF"}`;
@@ -62,7 +48,7 @@ function renderControlUI() {
 }
 
 async function fetchLatestSensorData() {
-  const url = `${SUPABASE_URL}/rest/v1/sensor_data?select=*&order=id.desc&limit=1`;
+  const url = `${SUPABASE_URL}/rest/v1/sensor_data?select=id,created_at,temperature,humidity&order=id.desc&limit=1`;
   const res = await fetch(url, { headers });
   if (!res.ok) {
     throw new Error(`sensor_data fetch failed (${res.status})`);
@@ -102,21 +88,6 @@ async function patchControlState(patchObj) {
   }
 }
 
-async function handleDoorTriggerIfNeeded(distanceCm) {
-  const doorOpenNow = isDoorOpen(distanceCm);
-  // Trigger only on the transition from closed/not-open to open while armed
-  const justOpened = doorOpenNow && !lastDoorWasOpen;
-  lastDoorWasOpen = doorOpenNow;
-
-  if (controlState.arm_on_door_open && justOpened) {
-    await patchControlState({
-      light_on: true,
-      arm_on_door_open: false
-    });
-    statusTextEl.textContent = "Door opened while armed — Light turned ON automatically!";
-  }
-}
-
 function renderSensorRow(row) {
   if (!row) return;
 
@@ -125,16 +96,6 @@ function renderSensorRow(row) {
   }
   if (typeof row.humidity === "number" && !Number.isNaN(row.humidity)) {
     humidityEl.textContent = `${row.humidity.toFixed(1)} %`;
-  }
-
-  const dist = Number(row.distance);
-  if (!Number.isNaN(dist)) {
-    const open = isDoorOpen(dist);
-    doorEl.textContent = open ? "OPEN" : "CLOSED";
-    distanceEl.textContent = `Distance: ${dist.toFixed(1)} cm`;
-  } else {
-    doorEl.textContent = "NO READING";
-    distanceEl.textContent = "Distance: -- cm";
   }
 
   const timestamp = row.created_at || row.timestamp;
@@ -151,7 +112,6 @@ async function refreshAll() {
     const latest = await fetchLatestSensorData();
     if (latest) {
       renderSensorRow(latest);
-      await handleDoorTriggerIfNeeded(Number(latest.distance));
     }
     statusTextEl.textContent = `Synced with Supabase at ${new Date().toLocaleTimeString()}`;
   } catch (err) {
