@@ -1,237 +1,189 @@
-
-// ======================================
-// SUPABASE CONFIGURATION
-// ======================================
-
 const SUPABASE_URL = "https://rbsxnxmmondbvdcjwixd.supabase.co";
-
-// Paste your sb_publishable key from Supabase here.
-// Never use your sb_secret or service_role key.
 const SUPABASE_KEY = "sb_publishable_cqYc9Qoy0VPw6H-4jeXbCQ_w4J5qiUX";
 
-const TABLE_URL =
-    `${SUPABASE_URL}/rest/v1/sensor_data`;
+// Adjust this threshold (in cm) to match your door frame vs. open door distance
+const DOOR_OPEN_THRESHOLD_CM = 15;
+const POLL_INTERVAL_MS = 2500;
 
+const headers = {
+  "apikey": SUPABASE_KEY,
+  "Authorization": `Bearer ${SUPABASE_KEY}`,
+  "Content-Type": "application/json",
+  "Prefer": "return=representation"
+};
 
-// ======================================
-// HTML ELEMENTS
-// ======================================
-const distanceElement =
-    document.getElementById("distance");
+const tempEl = document.getElementById("temp-value");
+const humidityEl = document.getElementById("humidity-value");
+const doorEl = document.getElementById("door-value");
+const distanceEl = document.getElementById("distance-value");
+const tempTimeEl = document.getElementById("temp-time");
+const statusTextEl = document.getElementById("status-text");
+const lightStateTextEl = document.getElementById("light-state-text");
+const armedStatusTextEl = document.getElementById("armed-status-text");
+const badgeEl = document.getElementById("connection-badge");
 
-const temperatureElement =
-    document.getElementById("temperature");
+const btnLightOn = document.getElementById("btn-light-on");
+const btnLightOff = document.getElementById("btn-light-off");
+const btnArmDoor = document.getElementById("btn-arm-door");
 
-const humidityElement =
-    document.getElementById("humidity");
+let controlState = {
+  id: 1,
+  light_on: false,
+  arm_on_door_open: false
+};
 
-const statusElement =
-    document.getElementById("status");
+let lastDoorWasOpen = false;
 
-const updatedElement =
-    document.getElementById("updated");
-
-const chartCanvas =
-    document.getElementById("chart");
-
-const chartContext =
-    chartCanvas.getContext("2d");
-
-
-// ======================================
-// GET DATA FROM SUPABASE
-// ======================================
-
-async function loadSensorData() {
-
-    try {
-
-        statusElement.textContent = "● CONNECTING";
-
-        const response = await fetch(
-            `${TABLE_URL}?select=*&order=created_at.desc&limit=60`,
-            {
-                method: "GET",
-
-                headers: {
-                    "apikey": SUPABASE_KEY,
-                    "Accept": "application/json"
-                }
-            }
-        );
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(
-                `HTTP ${response.status}: ${errorText}`
-            );
-        }
-
-        const data = await response.json();
-
-        if (!Array.isArray(data) || data.length === 0) {
-            throw new Error("No sensor readings found");
-        }
-
-        // Latest reading first from Supabase.
-        const latest = data[0];
-
-        console.log("Latest Supabase row:", latest);
-        console.log("Distance value:", latest.distance);
-
-        // Update temperature.
-        temperatureElement.textContent =
-            Number(latest.temperature).toFixed(1);
-
-        // Update humidity.
-        humidityElement.textContent =
-            Number(latest.humidity).toFixed(1);
-
-        distanceElement.textContent =
-            latest.distance != null
-                ? Number(latest.distance).toFixed(1)
-                : "--";
-
-        // Update connection status.
-        statusElement.textContent = "● CONNECTED";
-
-        // Update timestamp.
-        updatedElement.textContent =
-            "Last updated: " +
-            new Date(latest.created_at).toLocaleString();
-
-        // Reverse readings so the chart goes oldest to newest.
-        const chartData = [...data].reverse();
-
-        drawChart(chartData);
-
-    } catch (error) {
-
-        console.error("Supabase error:", error);
-
-        statusElement.textContent = "● CONNECTION ERROR";
-
-        updatedElement.textContent =
-            "Could not load sensor data. Check the browser console.";
-    }
+function isDoorOpen(distanceCm) {
+  if (typeof distanceCm !== "number" || Number.isNaN(distanceCm)) {
+    return false;
+  }
+  return distanceCm > DOOR_OPEN_THRESHOLD_CM;
 }
 
+function renderControlUI() {
+  lightStateTextEl.textContent = `Current state: ${controlState.light_on ? "ON" : "OFF"}`;
 
-// ======================================
-// DRAW TEMPERATURE CHART
-// ======================================
-
-function drawChart(data) {
-
-    const canvas = chartCanvas;
-
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-
-    const pixelRatio = window.devicePixelRatio || 1;
-
-    canvas.width = width * pixelRatio;
-    canvas.height = height * pixelRatio;
-
-    chartContext.setTransform(
-        pixelRatio, 0, 0, pixelRatio, 0, 0
-    );
-
-    chartContext.clearRect(0, 0, width, height);
-
-    const values = data.map(item =>
-        Number(item.temperature)
-    );
-
-    if (values.length === 0 ||
-        values.some(value => !Number.isFinite(value))) {
-        return;
-    }
-
-    const minimum = Math.min(...values) - 1;
-    const maximum = Math.max(...values) + 1;
-
-    const range = maximum - minimum || 1;
-
-    const padding = 30;
-
-    const chartWidth = width - padding * 2;
-    const chartHeight = height - padding * 2;
-
-    // Draw horizontal grid lines.
-    chartContext.strokeStyle = "#25354c";
-    chartContext.lineWidth = 1;
-
-    for (let i = 0; i <= 4; i++) {
-
-        const y =
-            padding + (chartHeight / 4) * i;
-
-        chartContext.beginPath();
-        chartContext.moveTo(padding, y);
-        chartContext.lineTo(width - padding, y);
-        chartContext.stroke();
-    }
-
-    // Draw temperature line.
-    chartContext.beginPath();
-
-    values.forEach((value, index) => {
-
-        const x =
-            padding +
-            (index / Math.max(values.length - 1, 1)) *
-            chartWidth;
-
-        const y =
-            padding +
-            chartHeight -
-            ((value - minimum) / range) * chartHeight;
-
-        if (index === 0) {
-            chartContext.moveTo(x, y);
-        } else {
-            chartContext.lineTo(x, y);
-        }
-    });
-
-    chartContext.strokeStyle = "#38bdf8";
-    chartContext.lineWidth = 3;
-    chartContext.stroke();
-
-    // Draw points.
-    values.forEach((value, index) => {
-
-        const x =
-            padding +
-            (index / Math.max(values.length - 1, 1)) *
-            chartWidth;
-
-        const y =
-            padding +
-            chartHeight -
-            ((value - minimum) / range) * chartHeight;
-
-        chartContext.beginPath();
-        chartContext.arc(x, y, 3, 0, Math.PI * 2);
-
-        chartContext.fillStyle = "#38bdf8";
-        chartContext.fill();
-    });
+  if (controlState.arm_on_door_open) {
+    armedStatusTextEl.textContent =
+      "ARMED — waiting for the door to open once, then the light will turn ON automatically.";
+    btnArmDoor.textContent = "Armed (Click to Cancel)";
+    btnArmDoor.classList.add("is-armed");
+    badgeEl.textContent = "Door Armed";
+    badgeEl.classList.add("armed");
+  } else {
+    armedStatusTextEl.textContent =
+      "Disarmed — push the button to turn the light ON after the first time the door opens.";
+    btnArmDoor.textContent = "Arm for Next Door Open";
+    btnArmDoor.classList.remove("is-armed");
+    badgeEl.textContent = "Live";
+    badgeEl.classList.remove("armed");
+  }
 }
 
+async function fetchLatestSensorData() {
+  const url = `${SUPABASE_URL}/rest/v1/sensor_data?select=*&order=id.desc&limit=1`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(`sensor_data fetch failed (${res.status})`);
+  }
+  const rows = await res.json();
+  if (!rows.length) return null;
+  return rows[0];
+}
 
-// ======================================
-// AUTOMATIC UPDATES
-// ======================================
+async function fetchControlState() {
+  const url = `${SUPABASE_URL}/rest/v1/light_control?id=eq.1&select=*`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    throw new Error(`light_control fetch failed (${res.status})`);
+  }
+  const rows = await res.json();
+  if (rows.length > 0) {
+    controlState = rows[0];
+    renderControlUI();
+  }
+}
 
-// Load data immediately.
-loadSensorData();
+async function patchControlState(patchObj) {
+  const url = `${SUPABASE_URL}/rest/v1/light_control?id=eq.1`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(patchObj)
+  });
+  if (!res.ok) {
+    throw new Error(`light_control update failed (${res.status})`);
+  }
+  const rows = await res.json();
+  if (rows.length > 0) {
+    controlState = rows[0];
+    renderControlUI();
+  }
+}
 
-// Refresh every 5 seconds.
-setInterval(loadSensorData, 5000);
+async function handleDoorTriggerIfNeeded(distanceCm) {
+  const doorOpenNow = isDoorOpen(distanceCm);
+  // Trigger only on the transition from closed/not-open to open while armed
+  const justOpened = doorOpenNow && !lastDoorWasOpen;
+  lastDoorWasOpen = doorOpenNow;
 
-// Redraw chart when window size changes.
-window.addEventListener("resize", () => {
-    loadSensorData();
+  if (controlState.arm_on_door_open && justOpened) {
+    await patchControlState({
+      light_on: true,
+      arm_on_door_open: false
+    });
+    statusTextEl.textContent = "Door opened while armed — Light turned ON automatically!";
+  }
+}
+
+function renderSensorRow(row) {
+  if (!row) return;
+
+  if (typeof row.temperature === "number" && !Number.isNaN(row.temperature)) {
+    tempEl.textContent = `${row.temperature.toFixed(1)} °C`;
+  }
+  if (typeof row.humidity === "number" && !Number.isNaN(row.humidity)) {
+    humidityEl.textContent = `${row.humidity.toFixed(1)} %`;
+  }
+
+  const dist = Number(row.distance);
+  if (!Number.isNaN(dist)) {
+    const open = isDoorOpen(dist);
+    doorEl.textContent = open ? "OPEN" : "CLOSED";
+    distanceEl.textContent = `Distance: ${dist.toFixed(1)} cm`;
+  } else {
+    doorEl.textContent = "NO READING";
+    distanceEl.textContent = "Distance: -- cm";
+  }
+
+  const timestamp = row.created_at || row.timestamp;
+  if (timestamp) {
+    tempTimeEl.textContent = `Last update: ${new Date(timestamp).toLocaleTimeString()}`;
+  } else {
+    tempTimeEl.textContent = `Row #${row.id ?? "latest"}`;
+  }
+}
+
+async function refreshAll() {
+  try {
+    await fetchControlState();
+    const latest = await fetchLatestSensorData();
+    if (latest) {
+      renderSensorRow(latest);
+      await handleDoorTriggerIfNeeded(Number(latest.distance));
+    }
+    statusTextEl.textContent = `Synced with Supabase at ${new Date().toLocaleTimeString()}`;
+  } catch (err) {
+    console.error(err);
+    statusTextEl.textContent = `Sync error: ${err.message}`;
+  }
+}
+
+btnLightOn.addEventListener("click", async () => {
+  try {
+    await patchControlState({ light_on: true });
+  } catch (err) {
+    statusTextEl.textContent = `Failed to turn light ON: ${err.message}`;
+  }
 });
+
+btnLightOff.addEventListener("click", async () => {
+  try {
+    await patchControlState({ light_on: false });
+  } catch (err) {
+    statusTextEl.textContent = `Failed to turn light OFF: ${err.message}`;
+  }
+});
+
+btnArmDoor.addEventListener("click", async () => {
+  try {
+    const nextArmed = !controlState.arm_on_door_open;
+    await patchControlState({ arm_on_door_open: nextArmed });
+  } catch (err) {
+    statusTextEl.textContent = `Failed to toggle arm state: ${err.message}`;
+  }
+});
+
+refreshAll();
+setInterval(refreshAll, POLL_INTERVAL_MS);
