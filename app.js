@@ -1,4 +1,4 @@
-const SUPABASE_URL = "https://rbsxnxmmondbvdcjwixd.supabase.co/rest/v1/";
+const SUPABASE_URL = "https://rbsxnxmmondbvdcjwixd.supabase.co";
 const SUPABASE_KEY = "sb_publishable_cqYc9Qoy0VPw6H-4jeXbCQ_w4J5qiUX";
 const POLL_INTERVAL_MS = 2500;
 
