@@ -1,112 +1,69 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-	<title>Home Climate</title>
-
-	<link rel="stylesheet" href="style.css">
-
-	<script src="script.js" defer></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Room Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
-
 <body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Smart Room Control</h1>
+        <p id="status-text" class="muted">Connecting to Supabase...</p>
+      </div>
+      <span id="connection-badge" class="badge">Live</span>
+    </header>
 
-	<div class="container">
+    <section class="grid-3">
+      <article class="card">
+        <span class="label">Temperature</span>
+        <div id="temp-value" class="value">-- °C</div>
+        <span id="temp-time" class="sub">Waiting for data</span>
+      </article>
 
-		<header>
-			<div>
-				<h1>⌂ Home Climate</h1>
-				<p>ESP32 Temperature Monitoring</p>
-			</div>
+      <article class="card">
+        <span class="label">Humidity</span>
+        <div id="humidity-value" class="value">-- %</div>
+        <span class="sub">DHT11 sensor</span>
+      </article>
 
-			<span class="status" id="status">
-				● CONNECTING
-			</span>
-		</header>
+      <article class="card">
+        <span class="label">Door Sensor</span>
+        <div id="door-value" class="value">--</div>
+        <span id="distance-value" class="sub">Distance: -- cm</span>
+      </article>
+    </section>
 
-		<main>
+    <section class="card controls-card">
+      <div class="control-row">
+        <div>
+          <h2>Room Light</h2>
+          <p id="light-state-text" class="muted">Current state: OFF</p>
+        </div>
+        <div class="button-group">
+          <button id="btn-light-on" class="btn btn-primary" type="button">Light ON</button>
+          <button id="btn-light-off" class="btn btn-secondary" type="button">Light OFF</button>
+        </div>
+      </div>
 
-			<!-- Temperature -->
-			<section class="card main-card">
+      <hr class="divider" />
 
-				<p class="label">ROOM TEMPERATURE</p>
+      <div class="control-row">
+        <div>
+          <h2>Auto-On Next Door Open</h2>
+          <p id="armed-status-text" class="muted">
+            Disarmed — push the button to turn the light ON after the first time the door opens.
+          </p>
+        </div>
+        <button id="btn-arm-door" class="btn btn-accent" type="button">
+          Arm for Next Door Open
+        </button>
+      </div>
+    </section>
+  </main>
 
-				<div class="temperature">
-					<span id="temperature">--</span>
-					<span class="unit">°C</span>
-				</div>
-
-				<p class="description">
-					Live DHT11 measurement
-				</p>
-
-			</section>
-
-			<!-- Sensor values -->
-			<section class="grid">
-
-				<div class="card">
-
-					<p class="label">HUMIDITY</p>
-
-					<div class="small-value">
-						<span id="humidity">--</span>%
-					</div>
-
-					<p class="description">
-						Air humidity
-					</p>
-
-				</div>
-
-				<div class="card">
-
-					<p class="label">DISTANCE</p>
-
-					<div class="small-value">
-						<span id="distance">--</span>
-						<span class="unit">cm</span>
-					</div>
-
-					<p class="description">
-						Ultrasonic sensor
-					</p>
-
-				</div>
-
-			</section>
-
-			<!-- Temperature chart -->
-			<section class="card chart-card">
-
-				<div class="chart-header">
-
-					<h2>Temperature history</h2>
-
-					<span>Last 60 readings</span>
-
-				</div>
-
-				<canvas id="chart"></canvas>
-
-				<p class="description" id="updated">
-					Waiting for measurements...
-				</p>
-
-			</section>
-
-			<!-- Footer -->
-			<footer>
-				Powered by ESP32 · Home Wi-Fi · Supabase
-			</footer>
-
-		</main>
-
-	</div>
-
+  <script src="app.js"></script>
 </body>
 </html>
-
